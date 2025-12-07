@@ -1,4 +1,8 @@
 {
   "name": "pytorch2tfjs",
-  "packageManager": "yarn@4.4.1"
+  "packageManager": "yarn@4.12.0",
+  "dependencies": {
+    "@tensorflow/tfjs": "^4.22.0",
+    "@tensorflow/tfjs-node": "^4.22.0"
+  }
 }

@@ -11,3 +11,15 @@
 
 #!.yarn/cache
 .pnp.*
+
+node_modules/
+old/
+tfjs_model/
+onnx_tfjs_venv/
+venv/
+__pycache__/
+*.egg-info/
+
+*.bin
+*.onnx
+model.json
