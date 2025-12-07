@@ -1,8 +1,7 @@
 """Utilities for building simple ONNX test models."""
 
 import numpy as np
-import onnx
-from onnx import helper, TensorProto, numpy_helper
+from onnx import TensorProto, helper, numpy_helper
 
 
 class ONNXModelBuilder:
@@ -21,19 +20,11 @@ class ONNXModelBuilder:
             ONNX ModelProto
         """
         # Create input
-        X = helper.make_tensor_value_info(
-            "input",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("input", TensorProto.FLOAT, list(input_shape))
 
         # Create output
         output_shape = list(input_shape[:-1]) + [weight_shape[-1]]
-        Y = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            output_shape
-        )
+        Y = helper.make_tensor_value_info("output", TensorProto.FLOAT, output_shape)
 
         # Create weight as initializer
         weight_data = np.random.randn(*weight_shape).astype(np.float32)
@@ -41,10 +32,7 @@ class ONNXModelBuilder:
 
         # Create MatMul node
         matmul_node = helper.make_node(
-            "MatMul",
-            inputs=["input", "weight"],
-            outputs=["output"],
-            name="matmul"
+            "MatMul", inputs=["input", "weight"], outputs=["output"], name="matmul"
         )
 
         # Create graph
@@ -53,7 +41,7 @@ class ONNXModelBuilder:
             name="simple_matmul",
             inputs=[X],
             outputs=[Y],
-            initializer=[W]
+            initializer=[W],
         )
 
         # Create model
@@ -75,29 +63,20 @@ class ONNXModelBuilder:
         """
         # Create inputs
         X1 = helper.make_tensor_value_info(
-            "input1",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "input1", TensorProto.FLOAT, list(input_shape)
         )
         X2 = helper.make_tensor_value_info(
-            "input2",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "input2", TensorProto.FLOAT, list(input_shape)
         )
 
         # Create output
         Y = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "output", TensorProto.FLOAT, list(input_shape)
         )
 
         # Create Add node
         add_node = helper.make_node(
-            "Add",
-            inputs=["input1", "input2"],
-            outputs=["output"],
-            name="add"
+            "Add", inputs=["input1", "input2"], outputs=["output"], name="add"
         )
 
         # Create graph
@@ -106,7 +85,7 @@ class ONNXModelBuilder:
             name="simple_add",
             inputs=[X1, X2],
             outputs=[Y],
-            initializer=[]
+            initializer=[],
         )
 
         # Create model
@@ -127,25 +106,16 @@ class ONNXModelBuilder:
             ONNX ModelProto
         """
         # Create input
-        X = helper.make_tensor_value_info(
-            "input",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("input", TensorProto.FLOAT, list(input_shape))
 
         # Create output
         Y = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "output", TensorProto.FLOAT, list(input_shape)
         )
 
         # Create ReLU node
         relu_node = helper.make_node(
-            "Relu",
-            inputs=["input"],
-            outputs=["output"],
-            name="relu"
+            "Relu", inputs=["input"], outputs=["output"], name="relu"
         )
 
         # Create graph
@@ -154,7 +124,7 @@ class ONNXModelBuilder:
             name="simple_relu",
             inputs=[X],
             outputs=[Y],
-            initializer=[]
+            initializer=[],
         )
 
         # Create model
@@ -172,21 +142,13 @@ class ONNXModelBuilder:
             output_relu = Relu(input)
             output_add = Add(input, bias)
         """
-        X = helper.make_tensor_value_info(
-            "input",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("input", TensorProto.FLOAT, list(input_shape))
 
         Y1 = helper.make_tensor_value_info(
-            "output_relu",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "output_relu", TensorProto.FLOAT, list(input_shape)
         )
         Y2 = helper.make_tensor_value_info(
-            "output_add",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "output_add", TensorProto.FLOAT, list(input_shape)
         )
 
         # Bias initializer
@@ -194,16 +156,10 @@ class ONNXModelBuilder:
         B = numpy_helper.from_array(bias_data, name="bias")
 
         relu_node = helper.make_node(
-            "Relu",
-            inputs=["input"],
-            outputs=["output_relu"],
-            name="relu"
+            "Relu", inputs=["input"], outputs=["output_relu"], name="relu"
         )
         add_node = helper.make_node(
-            "Add",
-            inputs=["input", "bias"],
-            outputs=["output_add"],
-            name="add"
+            "Add", inputs=["input", "bias"], outputs=["output_add"], name="add"
         )
 
         graph = helper.make_graph(
@@ -211,7 +167,7 @@ class ONNXModelBuilder:
             name="multi_output",
             inputs=[X],
             outputs=[Y1, Y2],
-            initializer=[B]
+            initializer=[B],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -227,24 +183,14 @@ class ONNXModelBuilder:
             input_shape: Shape of input tensor
             axis: Axis for softmax (default matches ONNX default of 1)
         """
-        X = helper.make_tensor_value_info(
-            "input",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("input", TensorProto.FLOAT, list(input_shape))
 
         Y = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "output", TensorProto.FLOAT, list(input_shape)
         )
 
         softmax_node = helper.make_node(
-            "Softmax",
-            inputs=["input"],
-            outputs=["output"],
-            name="softmax",
-            axis=axis
+            "Softmax", inputs=["input"], outputs=["output"], name="softmax", axis=axis
         )
 
         graph = helper.make_graph(
@@ -252,7 +198,7 @@ class ONNXModelBuilder:
             name="simple_softmax",
             inputs=[X],
             outputs=[Y],
-            initializer=[]
+            initializer=[],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -264,11 +210,7 @@ class ONNXModelBuilder:
         """
         Create an ONNX model performing ReduceMean along given axes.
         """
-        X = helper.make_tensor_value_info(
-            "input",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("input", TensorProto.FLOAT, list(input_shape))
         out_shape = list(input_shape)
         for axis in sorted(axes):
             if keepdims:
@@ -276,11 +218,7 @@ class ONNXModelBuilder:
             else:
                 out_shape.pop(axis)
 
-        Y = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            out_shape
-        )
+        Y = helper.make_tensor_value_info("output", TensorProto.FLOAT, out_shape)
 
         node = helper.make_node(
             "ReduceMean",
@@ -288,7 +226,7 @@ class ONNXModelBuilder:
             outputs=["output"],
             name="reduce_mean",
             axes=list(axes),
-            keepdims=keepdims
+            keepdims=keepdims,
         )
 
         graph = helper.make_graph(
@@ -296,7 +234,7 @@ class ONNXModelBuilder:
             name="reduce_mean_model",
             inputs=[X],
             outputs=[Y],
-            initializer=[]
+            initializer=[],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -308,11 +246,7 @@ class ONNXModelBuilder:
         """
         Create an ONNX model performing Gather along a specified axis.
         """
-        X = helper.make_tensor_value_info(
-            "input",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("input", TensorProto.FLOAT, list(input_shape))
 
         idx_tensor = numpy_helper.from_array(
             np.array(indices, dtype=np.int64), name="indices"
@@ -322,18 +256,14 @@ class ONNXModelBuilder:
         out_shape = list(input_shape)
         out_shape[axis] = len(indices)
 
-        Y = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            out_shape
-        )
+        Y = helper.make_tensor_value_info("output", TensorProto.FLOAT, out_shape)
 
         node = helper.make_node(
             "Gather",
             inputs=["input", "indices"],
             outputs=["output"],
             name="gather",
-            axis=axis
+            axis=axis,
         )
 
         graph = helper.make_graph(
@@ -341,7 +271,7 @@ class ONNXModelBuilder:
             name="gather_model",
             inputs=[X],
             outputs=[Y],
-            initializer=[idx_tensor]
+            initializer=[idx_tensor],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -351,11 +281,7 @@ class ONNXModelBuilder:
     @staticmethod
     def create_reduce_sum_model(input_shape=(2, 3), axes=(1,), keepdims=1):
         """Create an ONNX model performing ReduceSum."""
-        X = helper.make_tensor_value_info(
-            "input",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("input", TensorProto.FLOAT, list(input_shape))
 
         out_shape = list(input_shape)
         for axis in sorted(axes):
@@ -364,11 +290,7 @@ class ONNXModelBuilder:
             else:
                 out_shape.pop(axis)
 
-        Y = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            out_shape
-        )
+        Y = helper.make_tensor_value_info("output", TensorProto.FLOAT, out_shape)
 
         node = helper.make_node(
             "ReduceSum",
@@ -376,7 +298,7 @@ class ONNXModelBuilder:
             outputs=["output"],
             name="reduce_sum",
             axes=list(axes),
-            keepdims=keepdims
+            keepdims=keepdims,
         )
 
         graph = helper.make_graph(
@@ -384,7 +306,7 @@ class ONNXModelBuilder:
             name="reduce_sum_model",
             inputs=[X],
             outputs=[Y],
-            initializer=[]
+            initializer=[],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -395,31 +317,16 @@ class ONNXModelBuilder:
     def create_where_model(input_shape=(2, 3)):
         """Create an ONNX model performing Where(condition, X, Y)."""
         cond = helper.make_tensor_value_info(
-            "cond",
-            TensorProto.BOOL,
-            list(input_shape)
+            "cond", TensorProto.BOOL, list(input_shape)
         )
-        x = helper.make_tensor_value_info(
-            "x",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
-        y = helper.make_tensor_value_info(
-            "y",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        x = helper.make_tensor_value_info("x", TensorProto.FLOAT, list(input_shape))
+        y = helper.make_tensor_value_info("y", TensorProto.FLOAT, list(input_shape))
         out = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "output", TensorProto.FLOAT, list(input_shape)
         )
 
         node = helper.make_node(
-            "Where",
-            inputs=["cond", "x", "y"],
-            outputs=["output"],
-            name="where"
+            "Where", inputs=["cond", "x", "y"], outputs=["output"], name="where"
         )
 
         graph = helper.make_graph(
@@ -427,7 +334,7 @@ class ONNXModelBuilder:
             name="where_model",
             inputs=[cond, x, y],
             outputs=[out],
-            initializer=[]
+            initializer=[],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -437,30 +344,17 @@ class ONNXModelBuilder:
     @staticmethod
     def create_rsqrt_model(input_shape=(2, 3)):
         """Create an ONNX model performing reciprocal sqrt."""
-        X = helper.make_tensor_value_info(
-            "input",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("input", TensorProto.FLOAT, list(input_shape))
         Y = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "output", TensorProto.FLOAT, list(input_shape)
         )
 
         node = helper.make_node(
-            "Rsqrt",
-            inputs=["input"],
-            outputs=["output"],
-            name="rsqrt"
+            "Rsqrt", inputs=["input"], outputs=["output"], name="rsqrt"
         )
 
         graph = helper.make_graph(
-            nodes=[node],
-            name="rsqrt_model",
-            inputs=[X],
-            outputs=[Y],
-            initializer=[]
+            nodes=[node], name="rsqrt_model", inputs=[X], outputs=[Y], initializer=[]
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -470,33 +364,17 @@ class ONNXModelBuilder:
     @staticmethod
     def create_squared_difference_model(input_shape=(2, 3)):
         """Create an ONNX model performing (X - Y)^2."""
-        X = helper.make_tensor_value_info(
-            "x",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
-        Y = helper.make_tensor_value_info(
-            "y",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("x", TensorProto.FLOAT, list(input_shape))
+        Y = helper.make_tensor_value_info("y", TensorProto.FLOAT, list(input_shape))
         Z = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "output", TensorProto.FLOAT, list(input_shape)
         )
 
         sub = helper.make_node(
-            "Sub",
-            inputs=["x", "y"],
-            outputs=["sub_out"],
-            name="sub"
+            "Sub", inputs=["x", "y"], outputs=["sub_out"], name="sub"
         )
         sqr = helper.make_node(
-            "Mul",
-            inputs=["sub_out", "sub_out"],
-            outputs=["output"],
-            name="square"
+            "Mul", inputs=["sub_out", "sub_out"], outputs=["output"], name="square"
         )
 
         graph = helper.make_graph(
@@ -504,7 +382,7 @@ class ONNXModelBuilder:
             name="squared_diff_model",
             inputs=[X, Y],
             outputs=[Z],
-            initializer=[]
+            initializer=[],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -514,31 +392,18 @@ class ONNXModelBuilder:
     @staticmethod
     def create_shape_model(input_shape=(2, 3)):
         """Create an ONNX model performing Shape."""
-        X = helper.make_tensor_value_info(
-            "input",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("input", TensorProto.FLOAT, list(input_shape))
         # Output is int64 tensor with length = rank of input
         Y = helper.make_tensor_value_info(
-            "output",
-            TensorProto.INT64,
-            [len(input_shape)]
+            "output", TensorProto.INT64, [len(input_shape)]
         )
 
         node = helper.make_node(
-            "Shape",
-            inputs=["input"],
-            outputs=["output"],
-            name="shape"
+            "Shape", inputs=["input"], outputs=["output"], name="shape"
         )
 
         graph = helper.make_graph(
-            nodes=[node],
-            name="shape_model",
-            inputs=[X],
-            outputs=[Y],
-            initializer=[]
+            nodes=[node], name="shape_model", inputs=[X], outputs=[Y], initializer=[]
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -553,35 +418,26 @@ class ONNXModelBuilder:
         """
         # Input is the shape tensor (1D int64)
         X = helper.make_tensor_value_info(
-            "input_shape",
-            TensorProto.INT64,
-            [len(shape)]
+            "input_shape", TensorProto.INT64, [len(shape)]
         )
 
         # Output is the filled tensor
-        Y = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            list(shape)
-        )
+        Y = helper.make_tensor_value_info("output", TensorProto.FLOAT, list(shape))
 
         # Create the fill value attribute
-        value_tensor = numpy_helper.from_array(
-            np.array([fill_value], dtype=np.float32)
-        )
+        value_tensor = numpy_helper.from_array(np.array([fill_value], dtype=np.float32))
 
         node = helper.make_node(
             "ConstantOfShape",
             inputs=["input_shape"],
             outputs=["output"],
             name="constant_of_shape",
-            value=value_tensor
+            value=value_tensor,
         )
 
         # The shape input will be provided as an initializer for simplicity
         shape_tensor = numpy_helper.from_array(
-            np.array(shape, dtype=np.int64),
-            name="input_shape"
+            np.array(shape, dtype=np.int64), name="input_shape"
         )
 
         graph = helper.make_graph(
@@ -589,7 +445,7 @@ class ONNXModelBuilder:
             name="constant_of_shape_model",
             inputs=[],  # No runtime inputs, shape is baked in
             outputs=[Y],
-            initializer=[shape_tensor]
+            initializer=[shape_tensor],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -603,16 +459,10 @@ class ONNXModelBuilder:
         exercise int64->int32 downcast in TFJS.
         """
         X = helper.make_tensor_value_info(
-            "input_shape",
-            TensorProto.INT64,
-            [len(shape)]
+            "input_shape", TensorProto.INT64, [len(shape)]
         )
 
-        Y = helper.make_tensor_value_info(
-            "output",
-            TensorProto.INT64,
-            list(shape)
-        )
+        Y = helper.make_tensor_value_info("output", TensorProto.INT64, list(shape))
 
         value_tensor = helper.make_tensor(
             name="fill_value",
@@ -626,12 +476,11 @@ class ONNXModelBuilder:
             inputs=["input_shape"],
             outputs=["output"],
             name="constant_of_shape_int",
-            value=value_tensor
+            value=value_tensor,
         )
 
         shape_tensor = numpy_helper.from_array(
-            np.array(shape, dtype=np.int64),
-            name="input_shape"
+            np.array(shape, dtype=np.int64), name="input_shape"
         )
 
         graph = helper.make_graph(
@@ -639,7 +488,7 @@ class ONNXModelBuilder:
             name="constant_of_shape_int_model",
             inputs=[],  # No runtime inputs, shape is baked in
             outputs=[Y],
-            initializer=[shape_tensor]
+            initializer=[shape_tensor],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -708,7 +557,9 @@ class ONNXModelBuilder:
         return model
 
     @staticmethod
-    def create_gemm_model(m=2, k=3, n=4, alpha=1.0, beta=1.0, transA=0, transB=0, has_bias=True):
+    def create_gemm_model(
+        m=2, k=3, n=4, alpha=1.0, beta=1.0, transA=0, transB=0, has_bias=True
+    ):
         """
         Create an ONNX model performing Gemm (General Matrix Multiplication).
         Y = alpha * A' * B' + beta * C
@@ -719,21 +570,13 @@ class ONNXModelBuilder:
         a_shape = (k, m) if transA else (m, k)
         b_shape = (n, k) if transB else (k, n)
 
-        A = helper.make_tensor_value_info(
-            "A",
-            TensorProto.FLOAT,
-            list(a_shape)
-        )
+        A = helper.make_tensor_value_info("A", TensorProto.FLOAT, list(a_shape))
 
         # B is typically a weight
         b_data = np.random.randn(*b_shape).astype(np.float32)
         B = numpy_helper.from_array(b_data, name="B")
 
-        Y = helper.make_tensor_value_info(
-            "Y",
-            TensorProto.FLOAT,
-            [m, n]
-        )
+        Y = helper.make_tensor_value_info("Y", TensorProto.FLOAT, [m, n])
 
         inputs = ["A", "B"]
         initializers = [B]
@@ -753,7 +596,7 @@ class ONNXModelBuilder:
             alpha=alpha,
             beta=beta,
             transA=transA,
-            transB=transB
+            transB=transB,
         )
 
         graph = helper.make_graph(
@@ -761,7 +604,7 @@ class ONNXModelBuilder:
             name="gemm_model",
             inputs=[A],
             outputs=[Y],
-            initializer=initializers
+            initializer=initializers,
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -774,17 +617,9 @@ class ONNXModelBuilder:
         Create an ONNX model performing LayerNormalization.
         Y = scale * (X - mean) / sqrt(variance + epsilon) + bias
         """
-        X = helper.make_tensor_value_info(
-            "X",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("X", TensorProto.FLOAT, list(input_shape))
 
-        Y = helper.make_tensor_value_info(
-            "Y",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        Y = helper.make_tensor_value_info("Y", TensorProto.FLOAT, list(input_shape))
 
         # Normalized shape is the shape of the last dimension(s)
         if axis < 0:
@@ -805,7 +640,7 @@ class ONNXModelBuilder:
             outputs=["Y"],
             name="layer_norm",
             epsilon=epsilon,
-            axis=axis
+            axis=axis,
         )
 
         graph = helper.make_graph(
@@ -813,7 +648,7 @@ class ONNXModelBuilder:
             name="layer_norm_model",
             inputs=[X],
             outputs=[Y],
-            initializer=[scale, bias]
+            initializer=[scale, bias],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -827,22 +662,12 @@ class ONNXModelBuilder:
 
         Tests that int32 arithmetic works correctly.
         """
-        X = helper.make_tensor_value_info(
-            "X",
-            TensorProto.INT32,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("X", TensorProto.INT32, list(input_shape))
 
-        Y = helper.make_tensor_value_info(
-            "Y",
-            TensorProto.INT32,
-            list(input_shape)
-        )
+        helper.make_tensor_value_info("Y", TensorProto.INT32, list(input_shape))
 
         output = helper.make_tensor_value_info(
-            "output",
-            TensorProto.INT32,
-            list(input_shape)
+            "output", TensorProto.INT32, list(input_shape)
         )
 
         # Create int32 weights
@@ -850,10 +675,7 @@ class ONNXModelBuilder:
         W = numpy_helper.from_array(weight_data, name="weight")
 
         add_node = helper.make_node(
-            "Add",
-            inputs=["X", "weight"],
-            outputs=["output"],
-            name="add"
+            "Add", inputs=["X", "weight"], outputs=["output"], name="add"
         )
 
         graph = helper.make_graph(
@@ -861,24 +683,22 @@ class ONNXModelBuilder:
             name="int32_add_model",
             inputs=[X],
             outputs=[output],
-            initializer=[W]
+            initializer=[W],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
         return model
 
     @staticmethod
-    def create_cast_model(input_shape=(3,), from_dtype=TensorProto.FLOAT, to_dtype=TensorProto.INT32):
+    def create_cast_model(
+        input_shape=(3,), from_dtype=TensorProto.FLOAT, to_dtype=TensorProto.INT32
+    ):
         """
         Create an ONNX model with Cast operation.
 
         Tests dtype conversion.
         """
-        X = helper.make_tensor_value_info(
-            "X",
-            from_dtype,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("X", from_dtype, list(input_shape))
 
         # Determine output dtype name
         dtype_map = {
@@ -889,24 +709,15 @@ class ONNXModelBuilder:
         }
 
         output = helper.make_tensor_value_info(
-            "output",
-            dtype_map[to_dtype],
-            list(input_shape)
+            "output", dtype_map[to_dtype], list(input_shape)
         )
 
         cast_node = helper.make_node(
-            "Cast",
-            inputs=["X"],
-            outputs=["output"],
-            name="cast",
-            to=to_dtype
+            "Cast", inputs=["X"], outputs=["output"], name="cast", to=to_dtype
         )
 
         graph = helper.make_graph(
-            nodes=[cast_node],
-            name="cast_model",
-            inputs=[X],
-            outputs=[output]
+            nodes=[cast_node], name="cast_model", inputs=[X], outputs=[output]
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -921,42 +732,27 @@ class ONNXModelBuilder:
         """
         # Bool condition input
         condition = helper.make_tensor_value_info(
-            "condition",
-            TensorProto.BOOL,
-            list(input_shape)
+            "condition", TensorProto.BOOL, list(input_shape)
         )
 
         # Float value inputs
-        X = helper.make_tensor_value_info(
-            "X",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("X", TensorProto.FLOAT, list(input_shape))
 
-        Y = helper.make_tensor_value_info(
-            "Y",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        Y = helper.make_tensor_value_info("Y", TensorProto.FLOAT, list(input_shape))
 
         output = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "output", TensorProto.FLOAT, list(input_shape)
         )
 
         where_node = helper.make_node(
-            "Where",
-            inputs=["condition", "X", "Y"],
-            outputs=["output"],
-            name="where"
+            "Where", inputs=["condition", "X", "Y"], outputs=["output"], name="where"
         )
 
         graph = helper.make_graph(
             nodes=[where_node],
             name="bool_where_model",
             inputs=[condition, X, Y],
-            outputs=[output]
+            outputs=[output],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -970,23 +766,15 @@ class ONNXModelBuilder:
         Tests int32 Gather with float32 data.
         """
         # Float data
-        data = helper.make_tensor_value_info(
-            "data",
-            TensorProto.FLOAT,
-            [5]
-        )
+        helper.make_tensor_value_info("data", TensorProto.FLOAT, [5])
 
         # Int32 indices
         indices = helper.make_tensor_value_info(
-            "indices",
-            TensorProto.INT32,
-            list(input_shape)
+            "indices", TensorProto.INT32, list(input_shape)
         )
 
         output = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            list(input_shape)
+            "output", TensorProto.FLOAT, list(input_shape)
         )
 
         # Create float32 data weights
@@ -998,7 +786,7 @@ class ONNXModelBuilder:
             inputs=["data", "indices"],
             outputs=["output"],
             name="gather",
-            axis=0
+            axis=0,
         )
 
         graph = helper.make_graph(
@@ -1006,7 +794,7 @@ class ONNXModelBuilder:
             name="mixed_dtype_model",
             inputs=[indices],
             outputs=[output],
-            initializer=[data_weight]
+            initializer=[data_weight],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -1019,22 +807,12 @@ class ONNXModelBuilder:
 
         Tests modulo operation.
         """
-        X = helper.make_tensor_value_info(
-            "X",
-            TensorProto.INT32,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("X", TensorProto.INT32, list(input_shape))
 
-        Y = helper.make_tensor_value_info(
-            "Y",
-            TensorProto.INT32,
-            list(input_shape)
-        )
+        helper.make_tensor_value_info("Y", TensorProto.INT32, list(input_shape))
 
         output = helper.make_tensor_value_info(
-            "output",
-            TensorProto.INT32,
-            list(input_shape)
+            "output", TensorProto.INT32, list(input_shape)
         )
 
         # Create int32 divisor
@@ -1042,10 +820,7 @@ class ONNXModelBuilder:
         divisor = numpy_helper.from_array(divisor_data, name="divisor")
 
         mod_node = helper.make_node(
-            "Mod",
-            inputs=["X", "divisor"],
-            outputs=["output"],
-            name="mod"
+            "Mod", inputs=["X", "divisor"], outputs=["output"], name="mod"
         )
 
         graph = helper.make_graph(
@@ -1053,7 +828,7 @@ class ONNXModelBuilder:
             name="mod_model",
             inputs=[X],
             outputs=[output],
-            initializer=[divisor]
+            initializer=[divisor],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -1066,22 +841,12 @@ class ONNXModelBuilder:
 
         Tests comparison operation that outputs bool.
         """
-        X = helper.make_tensor_value_info(
-            "X",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        X = helper.make_tensor_value_info("X", TensorProto.FLOAT, list(input_shape))
 
-        Y = helper.make_tensor_value_info(
-            "Y",
-            TensorProto.FLOAT,
-            list(input_shape)
-        )
+        helper.make_tensor_value_info("Y", TensorProto.FLOAT, list(input_shape))
 
         output = helper.make_tensor_value_info(
-            "output",
-            TensorProto.BOOL,
-            list(input_shape)
+            "output", TensorProto.BOOL, list(input_shape)
         )
 
         # Create float32 threshold
@@ -1092,7 +857,7 @@ class ONNXModelBuilder:
             "GreaterOrEqual",
             inputs=["X", "threshold"],
             outputs=["output"],
-            name="greater_equal"
+            name="greater_equal",
         )
 
         graph = helper.make_graph(
@@ -1100,15 +865,25 @@ class ONNXModelBuilder:
             name="greater_equal_model",
             inputs=[X],
             outputs=[output],
-            initializer=[threshold]
+            initializer=[threshold],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
         return model
 
     @staticmethod
-    def create_conv_model(batch=1, in_channels=3, out_channels=8, height=5, width=5,
-                         kernel_size=3, stride=1, padding=0, dilation=1, has_bias=True):
+    def create_conv_model(
+        batch=1,
+        in_channels=3,
+        out_channels=8,
+        height=5,
+        width=5,
+        kernel_size=3,
+        stride=1,
+        padding=0,
+        dilation=1,
+        has_bias=True,
+    ):
         """
         Create an ONNX model with Conv operation.
 
@@ -1116,25 +891,30 @@ class ONNXModelBuilder:
         """
         # Input shape: (batch, in_channels, height, width)
         X = helper.make_tensor_value_info(
-            "X",
-            TensorProto.FLOAT,
-            [batch, in_channels, height, width]
+            "X", TensorProto.FLOAT, [batch, in_channels, height, width]
         )
 
         # Calculate output shape
         # output_h = (height + 2*padding - dilation*(kernel_size-1) - 1) / stride + 1
         # output_w = (width + 2*padding - dilation*(kernel_size-1) - 1) / stride + 1
-        output_h = (height + 2*padding - dilation*(kernel_size-1) - 1) // stride + 1
-        output_w = (width + 2*padding - dilation*(kernel_size-1) - 1) // stride + 1
+        output_h = (
+            height + 2 * padding - dilation * (kernel_size - 1) - 1
+        ) // stride + 1
+        output_w = (
+            width + 2 * padding - dilation * (kernel_size - 1) - 1
+        ) // stride + 1
 
         output = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            [batch, out_channels, output_h, output_w]
+            "output", TensorProto.FLOAT, [batch, out_channels, output_h, output_w]
         )
 
         # Create weight tensor: (out_channels, in_channels, kernel_h, kernel_w)
-        weight_data = np.random.randn(out_channels, in_channels, kernel_size, kernel_size).astype(np.float32) * 0.1
+        weight_data = (
+            np.random.randn(out_channels, in_channels, kernel_size, kernel_size).astype(
+                np.float32
+            )
+            * 0.1
+        )
         weight = numpy_helper.from_array(weight_data, name="weight")
 
         inputs = ["X", "weight"]
@@ -1161,11 +941,7 @@ class ONNXModelBuilder:
             conv_attrs["dilations"] = [dilation, dilation]
 
         conv_node = helper.make_node(
-            "Conv",
-            inputs=inputs,
-            outputs=["output"],
-            name="conv",
-            **conv_attrs
+            "Conv", inputs=inputs, outputs=["output"], name="conv", **conv_attrs
         )
 
         graph = helper.make_graph(
@@ -1173,7 +949,7 @@ class ONNXModelBuilder:
             name="conv_model",
             inputs=[X],
             outputs=[output],
-            initializer=initializers
+            initializer=initializers,
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -1181,8 +957,9 @@ class ONNXModelBuilder:
         return model
 
     @staticmethod
-    def create_maxpool_model(batch=1, channels=3, height=8, width=8,
-                            kernel_size=2, stride=2, padding=0):
+    def create_maxpool_model(
+        batch=1, channels=3, height=8, width=8, kernel_size=2, stride=2, padding=0
+    ):
         """
         Create an ONNX model with MaxPool operation.
 
@@ -1190,19 +967,15 @@ class ONNXModelBuilder:
         """
         # Input shape: (batch, channels, height, width)
         X = helper.make_tensor_value_info(
-            "X",
-            TensorProto.FLOAT,
-            [batch, channels, height, width]
+            "X", TensorProto.FLOAT, [batch, channels, height, width]
         )
 
         # Calculate output shape
-        output_h = (height + 2*padding - kernel_size) // stride + 1
-        output_w = (width + 2*padding - kernel_size) // stride + 1
+        output_h = (height + 2 * padding - kernel_size) // stride + 1
+        output_w = (width + 2 * padding - kernel_size) // stride + 1
 
         output = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            [batch, channels, output_h, output_w]
+            "output", TensorProto.FLOAT, [batch, channels, output_h, output_w]
         )
 
         # Build MaxPool node attributes
@@ -1216,11 +989,7 @@ class ONNXModelBuilder:
             maxpool_attrs["pads"] = [padding, padding, padding, padding]
 
         maxpool_node = helper.make_node(
-            "MaxPool",
-            inputs=["X"],
-            outputs=["output"],
-            name="maxpool",
-            **maxpool_attrs
+            "MaxPool", inputs=["X"], outputs=["output"], name="maxpool", **maxpool_attrs
         )
 
         graph = helper.make_graph(
@@ -1228,7 +997,7 @@ class ONNXModelBuilder:
             name="maxpool_model",
             inputs=[X],
             outputs=[output],
-            initializer=[]
+            initializer=[],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")
@@ -1244,22 +1013,22 @@ class ONNXModelBuilder:
         """
         # Input shape: (batch, channels, height, width)
         X = helper.make_tensor_value_info(
-            "X",
-            TensorProto.FLOAT,
-            [batch, channels, height, width]
+            "X", TensorProto.FLOAT, [batch, channels, height, width]
         )
 
         output = helper.make_tensor_value_info(
-            "output",
-            TensorProto.FLOAT,
-            [batch, channels, height, width]
+            "output", TensorProto.FLOAT, [batch, channels, height, width]
         )
 
         # Create scale, bias, mean, variance tensors (per channel)
-        scale_data = np.random.randn(channels).astype(np.float32) * 0.5 + 1.0  # around 1.0
+        scale_data = (
+            np.random.randn(channels).astype(np.float32) * 0.5 + 1.0
+        )  # around 1.0
         bias_data = np.random.randn(channels).astype(np.float32) * 0.1  # around 0
         mean_data = np.random.randn(channels).astype(np.float32) * 0.2  # small mean
-        variance_data = np.random.randn(channels).astype(np.float32) * 0.2 + 1.0  # around 1.0
+        variance_data = (
+            np.random.randn(channels).astype(np.float32) * 0.2 + 1.0
+        )  # around 1.0
 
         scale = numpy_helper.from_array(scale_data, name="scale")
         bias = numpy_helper.from_array(bias_data, name="bias")
@@ -1271,7 +1040,7 @@ class ONNXModelBuilder:
             inputs=["X", "scale", "bias", "mean", "variance"],
             outputs=["output"],
             name="batchnorm",
-            epsilon=epsilon
+            epsilon=epsilon,
         )
 
         graph = helper.make_graph(
@@ -1279,7 +1048,7 @@ class ONNXModelBuilder:
             name="batchnorm_model",
             inputs=[X],
             outputs=[output],
-            initializer=[scale, bias, mean, variance]
+            initializer=[scale, bias, mean, variance],
         )
 
         model = helper.make_model(graph, producer_name="onnx-test-builder")

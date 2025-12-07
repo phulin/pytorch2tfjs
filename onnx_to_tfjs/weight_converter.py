@@ -2,6 +2,7 @@
 
 import numpy as np
 from onnx import TensorProto
+
 from .constants import ONNX_TO_TFJS_DTYPE
 
 
@@ -52,9 +53,7 @@ class WeightConverter:
         # Get numpy dtype and tfjs dtype string
         np_dtype = self.DTYPE_MAP.get(initializer.data_type)
         if np_dtype is None:
-            raise ValueError(
-                f"Unsupported data type: {initializer.data_type}"
-            )
+            raise ValueError(f"Unsupported data type: {initializer.data_type}")
 
         tfjs_dtype = ONNX_TO_TFJS_DTYPE[initializer.data_type]
 
@@ -69,9 +68,7 @@ class WeightConverter:
         elif initializer.int64_data:
             array = np.array(initializer.int64_data, dtype=np_dtype)
         else:
-            raise ValueError(
-                f"Unknown data format for tensor: {initializer.name}"
-            )
+            raise ValueError(f"Unknown data format for tensor: {initializer.name}")
 
         # Reshape to correct dimensions
         shape = list(initializer.dims)

@@ -1,14 +1,14 @@
 """Main ONNX to TensorFlow.js converter."""
 
-import os
 import json
-import onnx
-from pathlib import Path
+import os
 
-from .graph_converter import GraphConverter
-from .weight_converter import WeightConverter
-from .shard_writer import WeightShardWriter
+import onnx
+
 from .constants import ONNX_TO_TF_DTYPE
+from .graph_converter import GraphConverter
+from .shard_writer import WeightShardWriter
+from .weight_converter import WeightConverter
 
 
 class ONNXToTFJSConverter:
@@ -142,8 +142,7 @@ class ONNXToTFJSConverter:
         dims = tensor.type.tensor_type.shape.dim
         return {
             "dim": [
-                {"size": str(d.dim_value) if d.dim_value > 0 else "-1"}
-                for d in dims
+                {"size": str(d.dim_value) if d.dim_value > 0 else "-1"} for d in dims
             ]
         }
 

@@ -2,11 +2,12 @@
 
 import os
 import tempfile
+
 import onnx
 
+from ..converter import ONNXToTFJSConverter
 from .model_builder import ONNXModelBuilder
 from .test_framework import ModelTester
-from ..converter import ONNXToTFJSConverter
 
 
 def test_tfjs_io_names_match_onnx_signature():
@@ -16,8 +17,7 @@ def test_tfjs_io_names_match_onnx_signature():
 
     # Build a simple MatMul model with explicit input/output names
     model = ONNXModelBuilder.create_matmul_model(
-        input_shape=(1, 4),
-        weight_shape=(4, 3)
+        input_shape=(1, 4), weight_shape=(4, 3)
     )
 
     with tempfile.TemporaryDirectory() as tmpdir:

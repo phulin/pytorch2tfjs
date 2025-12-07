@@ -1,9 +1,10 @@
 """Graph conversion from ONNX to TFJS."""
 
-from .constants import SIMPLE_OP_MAP, ONNX_TO_TF_DTYPE
-from onnx import TensorProto
-import struct
 import base64
+import struct
+
+
+from .constants import ONNX_TO_TF_DTYPE, SIMPLE_OP_MAP
 
 
 class GraphConverter:
@@ -173,11 +174,7 @@ class GraphConverter:
             "input": [],  # Placeholder nodes have no inputs
             "attr": {
                 "dtype": {"type": tf_dtype},
-                "shape": {
-                    "shape": {
-                        "dim": [{"size": str(d)} for d in shape]
-                    }
-                },
+                "shape": {"shape": {"dim": [{"size": str(d)} for d in shape]}},
             },
         }
 
@@ -192,9 +189,7 @@ class GraphConverter:
             TFJS node dictionary
         """
         # Get TensorFlow dtype
-        tf_dtype = ONNX_TO_TF_DTYPE.get(
-            initializer.data_type, "DT_FLOAT"
-        )
+        tf_dtype = ONNX_TO_TF_DTYPE.get(initializer.data_type, "DT_FLOAT")
 
         return {
             "name": name or initializer.name,
@@ -219,7 +214,6 @@ class GraphConverter:
 
         Constant nodes contain inline tensor data in their "value" attribute.
         """
-        from onnx import numpy_helper
 
         # Get the tensor from the "value" attribute
         value_attr = None
@@ -250,9 +244,7 @@ class GraphConverter:
                 "value": {
                     "tensor": {
                         "dtype": tf_dtype,
-                        "tensorShape": {
-                            "dim": [{"size": str(d)} for d in tensor.dims]
-                        },
+                        "tensorShape": {"dim": [{"size": str(d)} for d in tensor.dims]},
                     }
                 },
             },
@@ -386,8 +378,8 @@ class GraphConverter:
                 tf_dtype = "DT_FLOAT"
             else:
                 # Extract scalar value from tensor
-                import numpy as np
                 from onnx import numpy_helper
+
                 value_array = numpy_helper.to_array(value_tensor)
                 tf_dtype = ONNX_TO_TF_DTYPE.get(value_tensor.data_type, "DT_FLOAT")
                 if tf_dtype == "DT_INT64":
@@ -453,29 +445,53 @@ class GraphConverter:
             tfjs_attrs["transpose_a"] = {"b": False}
             tfjs_attrs["transpose_b"] = {"b": False}
             # Infer T from first input dtype
-            input_dtype = self._get_tensor_dtype(onnx_node.input[0]) if onnx_node.input else "DT_FLOAT"
+            input_dtype = (
+                self._get_tensor_dtype(onnx_node.input[0])
+                if onnx_node.input
+                else "DT_FLOAT"
+            )
             tfjs_attrs["T"] = {"type": input_dtype}
 
         elif onnx_node.op_type in ["Add", "AddV2", "Sub", "Mul", "Div", "Mod"]:
             # Binary ops need type attribute - infer from first input
-            input_dtype = self._get_tensor_dtype(onnx_node.input[0]) if onnx_node.input else "DT_FLOAT"
+            input_dtype = (
+                self._get_tensor_dtype(onnx_node.input[0])
+                if onnx_node.input
+                else "DT_FLOAT"
+            )
             tfjs_attrs["T"] = {"type": input_dtype}
 
         elif onnx_node.op_type in ["Relu", "Sigmoid", "Tanh", "Softmax"]:
             # Activation functions need type attribute - infer from input
-            input_dtype = self._get_tensor_dtype(onnx_node.input[0]) if onnx_node.input else "DT_FLOAT"
+            input_dtype = (
+                self._get_tensor_dtype(onnx_node.input[0])
+                if onnx_node.input
+                else "DT_FLOAT"
+            )
             tfjs_attrs["T"] = {"type": input_dtype}
 
         if onnx_node.op_type in ["ReduceMean", "ReduceSum"]:
             # Infer T from input dtype
-            input_dtype = self._get_tensor_dtype(onnx_node.input[0]) if onnx_node.input else "DT_FLOAT"
+            input_dtype = (
+                self._get_tensor_dtype(onnx_node.input[0])
+                if onnx_node.input
+                else "DT_FLOAT"
+            )
             tfjs_attrs["T"] = {"type": input_dtype}
 
         if onnx_node.op_type == "Gather":
             # Infer Tparams from data input (first input)
             # Infer Tindices from indices input (second input)
-            tparams = self._get_tensor_dtype(onnx_node.input[0]) if len(onnx_node.input) > 0 else "DT_FLOAT"
-            tindices = self._get_tensor_dtype(onnx_node.input[1]) if len(onnx_node.input) > 1 else "DT_INT32"
+            tparams = (
+                self._get_tensor_dtype(onnx_node.input[0])
+                if len(onnx_node.input) > 0
+                else "DT_FLOAT"
+            )
+            tindices = (
+                self._get_tensor_dtype(onnx_node.input[1])
+                if len(onnx_node.input) > 1
+                else "DT_INT32"
+            )
             tfjs_attrs["Tparams"] = {"type": tparams}
             tfjs_attrs["Tindices"] = {"type": tindices}
             tfjs_attrs["Taxis"] = {"type": "DT_INT32"}
@@ -498,17 +514,29 @@ class GraphConverter:
         if onnx_node.op_type == "Where":
             # T should be inferred from the value inputs (second and third inputs)
             # First input is the boolean condition
-            input_dtype = self._get_tensor_dtype(onnx_node.input[1]) if len(onnx_node.input) > 1 else "DT_FLOAT"
+            input_dtype = (
+                self._get_tensor_dtype(onnx_node.input[1])
+                if len(onnx_node.input) > 1
+                else "DT_FLOAT"
+            )
             tfjs_attrs["T"] = {"type": input_dtype}
 
         if onnx_node.op_type == "Rsqrt":
             # Infer T from input dtype
-            input_dtype = self._get_tensor_dtype(onnx_node.input[0]) if onnx_node.input else "DT_FLOAT"
+            input_dtype = (
+                self._get_tensor_dtype(onnx_node.input[0])
+                if onnx_node.input
+                else "DT_FLOAT"
+            )
             tfjs_attrs["T"] = {"type": input_dtype}
 
         if onnx_node.op_type == "Shape":
             # Infer T from input dtype
-            input_dtype = self._get_tensor_dtype(onnx_node.input[0]) if onnx_node.input else "DT_FLOAT"
+            input_dtype = (
+                self._get_tensor_dtype(onnx_node.input[0])
+                if onnx_node.input
+                else "DT_FLOAT"
+            )
             tfjs_attrs["T"] = {"type": input_dtype}
             tfjs_attrs["out_type"] = {"type": "DT_INT32"}
 
@@ -518,20 +546,39 @@ class GraphConverter:
             tfjs_attrs["T"] = {"type": "DT_FLOAT"}
             tfjs_attrs["index_type"] = {"type": "DT_INT32"}
 
-        if onnx_node.op_type in ["GreaterOrEqual", "Greater", "Less", "LessOrEqual", "Equal", "NotEqual"]:
+        if onnx_node.op_type in [
+            "GreaterOrEqual",
+            "Greater",
+            "Less",
+            "LessOrEqual",
+            "Equal",
+            "NotEqual",
+        ]:
             # Comparison ops need T attribute for input type
             # Output is always bool (handled in _infer_output_dtype)
-            input_dtype = self._get_tensor_dtype(onnx_node.input[0]) if onnx_node.input else "DT_FLOAT"
+            input_dtype = (
+                self._get_tensor_dtype(onnx_node.input[0])
+                if onnx_node.input
+                else "DT_FLOAT"
+            )
             tfjs_attrs["T"] = {"type": input_dtype}
 
         if onnx_node.op_type == "SquaredDifference":
             # SquaredDifference needs T attribute
-            input_dtype = self._get_tensor_dtype(onnx_node.input[0]) if onnx_node.input else "DT_FLOAT"
+            input_dtype = (
+                self._get_tensor_dtype(onnx_node.input[0])
+                if onnx_node.input
+                else "DT_FLOAT"
+            )
             tfjs_attrs["T"] = {"type": input_dtype}
 
         if onnx_node.op_type == "Transpose":
             # Transpose needs T and Tperm attributes
-            input_dtype = self._get_tensor_dtype(onnx_node.input[0]) if onnx_node.input else "DT_FLOAT"
+            input_dtype = (
+                self._get_tensor_dtype(onnx_node.input[0])
+                if onnx_node.input
+                else "DT_FLOAT"
+            )
             tfjs_attrs["T"] = {"type": input_dtype}
             tfjs_attrs["Tperm"] = {"type": "DT_INT32"}
 
@@ -566,7 +613,7 @@ class GraphConverter:
     def _get_attr_str(self, onnx_node, name, default=None):
         for attr in onnx_node.attribute:
             if attr.name == name:
-                return attr.s.decode('utf-8') if isinstance(attr.s, bytes) else attr.s
+                return attr.s.decode("utf-8") if isinstance(attr.s, bytes) else attr.s
         return default
 
     def _get_tensor_dtype(self, tensor_name, default="DT_FLOAT"):
@@ -595,7 +642,14 @@ class GraphConverter:
             return "DT_INT32"
 
         # Comparison ops: output is always bool
-        if op_type in ["GreaterOrEqual", "Greater", "Less", "LessOrEqual", "Equal", "NotEqual"]:
+        if op_type in [
+            "GreaterOrEqual",
+            "Greater",
+            "Less",
+            "LessOrEqual",
+            "Equal",
+            "NotEqual",
+        ]:
             return "DT_BOOL"
 
         # Where/SelectV2: output matches the 'then' branch dtype (input 1)
@@ -716,7 +770,6 @@ class GraphConverter:
 
         Decomposes into: Transpose (optional), MatMul, Mul (optional), Add (optional)
         """
-        import numpy as np
 
         # Extract attributes
         alpha = self._get_attr_float(onnx_node, "alpha", default=1.0)
@@ -756,10 +809,7 @@ class GraphConverter:
                 "name": transpose_a_name,
                 "op": "Transpose",
                 "input": [input_A, perm_name],
-                "attr": {
-                    "T": {"type": input_dtype},
-                    "Tperm": {"type": "DT_INT32"}
-                }
+                "attr": {"T": {"type": input_dtype}, "Tperm": {"type": "DT_INT32"}},
             }
             pre_nodes.append(transpose_a_node)
             input_A = transpose_a_name
@@ -778,10 +828,7 @@ class GraphConverter:
                 "name": transpose_b_name,
                 "op": "Transpose",
                 "input": [input_B, perm_name],
-                "attr": {
-                    "T": {"type": input_dtype},
-                    "Tperm": {"type": "DT_INT32"}
-                }
+                "attr": {"T": {"type": input_dtype}, "Tperm": {"type": "DT_INT32"}},
             }
             pre_nodes.append(transpose_b_node)
             input_B = transpose_b_name
@@ -795,8 +842,8 @@ class GraphConverter:
             "attr": {
                 "T": {"type": input_dtype},
                 "transpose_a": {"b": False},
-                "transpose_b": {"b": False}
-            }
+                "transpose_b": {"b": False},
+            },
         }
         pre_nodes.append(matmul_node)
         current_output = matmul_name
@@ -815,7 +862,7 @@ class GraphConverter:
                 "name": alpha_mul_name,
                 "op": "Mul",
                 "input": [current_output, alpha_const_name],
-                "attr": {"T": {"type": input_dtype}}
+                "attr": {"T": {"type": input_dtype}},
             }
             pre_nodes.append(mul_node)
             current_output = alpha_mul_name
@@ -836,7 +883,7 @@ class GraphConverter:
                     "name": beta_mul_name,
                     "op": "Mul",
                     "input": [input_C, beta_const_name],
-                    "attr": {"T": {"type": input_dtype}}
+                    "attr": {"T": {"type": input_dtype}},
                 }
                 pre_nodes.append(mul_c_node)
                 c_to_add = beta_mul_name
@@ -848,7 +895,7 @@ class GraphConverter:
                 "name": base_name,
                 "op": "Add",
                 "input": [current_output, c_to_add],
-                "attr": {"T": {"type": input_dtype}}
+                "attr": {"T": {"type": input_dtype}},
             }
             tfjs_node = add_node
         else:
@@ -877,7 +924,6 @@ class GraphConverter:
         Decomposes into: ReduceMean, Sub, Mul (squared), ReduceMean (variance),
                         Add (epsilon), Rsqrt, Mul (normalize), Mul (scale), Add (bias)
         """
-        import numpy as np
 
         # Extract attributes
         epsilon = self._get_attr_float(onnx_node, "epsilon", default=1e-5)
@@ -914,10 +960,7 @@ class GraphConverter:
             "name": mean_name,
             "op": "Mean",
             "input": [input_X, axes_name],
-            "attr": {
-                "T": {"type": input_dtype},
-                "keep_dims": {"b": True}
-            }
+            "attr": {"T": {"type": input_dtype}, "keep_dims": {"b": True}},
         }
         pre_nodes.append(mean_node)
 
@@ -927,7 +970,7 @@ class GraphConverter:
             "name": sub_name,
             "op": "Sub",
             "input": [input_X, mean_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(sub_node)
 
@@ -937,7 +980,7 @@ class GraphConverter:
             "name": squared_name,
             "op": "SquaredDifference",
             "input": [input_X, mean_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(squared_node)
 
@@ -954,10 +997,7 @@ class GraphConverter:
             "name": var_name,
             "op": "Mean",
             "input": [squared_name, var_axes_name],
-            "attr": {
-                "T": {"type": input_dtype},
-                "keep_dims": {"b": True}
-            }
+            "attr": {"T": {"type": input_dtype}, "keep_dims": {"b": True}},
         }
         pre_nodes.append(var_node)
 
@@ -974,7 +1014,7 @@ class GraphConverter:
             "name": var_eps_name,
             "op": "Add",
             "input": [var_name, eps_const_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(var_eps_node)
 
@@ -984,7 +1024,7 @@ class GraphConverter:
             "name": rsqrt_name,
             "op": "Rsqrt",
             "input": [var_eps_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(rsqrt_node)
 
@@ -994,7 +1034,7 @@ class GraphConverter:
             "name": norm_name,
             "op": "Mul",
             "input": [sub_name, rsqrt_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(norm_node)
         current_output = norm_name
@@ -1006,7 +1046,7 @@ class GraphConverter:
                 "name": scaled_name,
                 "op": "Mul",
                 "input": [current_output, input_scale],
-                "attr": {"T": {"type": input_dtype}}
+                "attr": {"T": {"type": input_dtype}},
             }
             pre_nodes.append(scaled_node)
             current_output = scaled_name
@@ -1017,7 +1057,7 @@ class GraphConverter:
                 "name": base_name,
                 "op": "Add",
                 "input": [current_output, input_bias],
-                "attr": {"T": {"type": input_dtype}}
+                "attr": {"T": {"type": input_dtype}},
             }
             tfjs_node = biased_node
         else:
@@ -1046,18 +1086,17 @@ class GraphConverter:
         TF Conv2D uses NHWC format (batch, height, width, channels)
         This requires transposing inputs and outputs.
         """
-        import numpy as np
 
         pre_nodes = []
         extra_weights = []
         base_name = f"onnx_conv_{index}"
 
         # Extract ONNX Conv attributes
-        kernel_shape = self._get_attr_list_int(onnx_node, "kernel_shape")
+        self._get_attr_list_int(onnx_node, "kernel_shape")
         strides = self._get_attr_list_int(onnx_node, "strides") or [1, 1]
         pads = self._get_attr_list_int(onnx_node, "pads") or [0, 0, 0, 0]
         dilations = self._get_attr_list_int(onnx_node, "dilations") or [1, 1]
-        group = self._get_attr_int(onnx_node, "group", 1)
+        self._get_attr_int(onnx_node, "group", 1)
         auto_pad = self._get_attr_str(onnx_node, "auto_pad", "NOTSET")
 
         # Get input and weight tensors
@@ -1078,7 +1117,9 @@ class GraphConverter:
             },
         }
         transposed_input = f"{transpose_in_name}:0"
-        self._register_tensor_dtype(transposed_input, self._get_tensor_dtype(input_tensor))
+        self._register_tensor_dtype(
+            transposed_input, self._get_tensor_dtype(input_tensor)
+        )
         pre_nodes.append(transpose_in_node)
 
         # Create const for input transpose permutation [0, 2, 3, 1]
@@ -1105,7 +1146,9 @@ class GraphConverter:
             },
         }
         transposed_weight = f"{weight_transpose_name}:0"
-        self._register_tensor_dtype(transposed_weight, self._get_tensor_dtype(weight_tensor))
+        self._register_tensor_dtype(
+            transposed_weight, self._get_tensor_dtype(weight_tensor)
+        )
         pre_nodes.append(weight_transpose_node)
 
         # Create const for weight transpose permutation [2, 3, 1, 0]
@@ -1152,7 +1195,9 @@ class GraphConverter:
                     },
                 }
                 padded_input = f"{pad_node_name}:0"
-                self._register_tensor_dtype(padded_input, self._get_tensor_dtype(input_tensor))
+                self._register_tensor_dtype(
+                    padded_input, self._get_tensor_dtype(input_tensor)
+                )
                 pre_nodes.append(pad_node)
                 transposed_input = padded_input
                 padding = "VALID"
@@ -1165,6 +1210,7 @@ class GraphConverter:
         tf_dilations = [1, dilations[0], dilations[1], 1]
 
         import base64
+
         conv_node = {
             "name": conv_name,
             "op": "Conv2D",
@@ -1172,8 +1218,10 @@ class GraphConverter:
             "attr": {
                 "T": {"type": self._get_tensor_dtype(input_tensor)},
                 "strides": {"list": {"i": tf_strides}},
-                "padding": {"s": base64.b64encode(padding.encode('utf-8')).decode('ascii')},
-                "data_format": {"s": base64.b64encode(b"NHWC").decode('ascii')},
+                "padding": {
+                    "s": base64.b64encode(padding.encode("utf-8")).decode("ascii")
+                },
+                "data_format": {"s": base64.b64encode(b"NHWC").decode("ascii")},
                 "dilations": {"list": {"i": tf_dilations}},
             },
         }
@@ -1190,11 +1238,13 @@ class GraphConverter:
                 "input": [conv_output, bias_tensor],
                 "attr": {
                     "T": {"type": self._get_tensor_dtype(input_tensor)},
-                    "data_format": {"s": base64.b64encode(b"NHWC").decode('ascii')},
+                    "data_format": {"s": base64.b64encode(b"NHWC").decode("ascii")},
                 },
             }
             bias_output = f"{bias_add_name}:0"
-            self._register_tensor_dtype(bias_output, self._get_tensor_dtype(input_tensor))
+            self._register_tensor_dtype(
+                bias_output, self._get_tensor_dtype(input_tensor)
+            )
             pre_nodes.append(bias_node)
             conv_output = bias_output
 
@@ -1243,8 +1293,8 @@ class GraphConverter:
         TF MaxPool uses NHWC format (batch, height, width, channels)
         This requires transposing inputs and outputs.
         """
-        import numpy as np
         import base64
+
 
         pre_nodes = []
         extra_weights = []
@@ -1255,7 +1305,7 @@ class GraphConverter:
         strides = self._get_attr_list_int(onnx_node, "strides") or [1, 1]
         pads = self._get_attr_list_int(onnx_node, "pads") or [0, 0, 0, 0]
         auto_pad = self._get_attr_str(onnx_node, "auto_pad", "NOTSET")
-        ceil_mode = self._get_attr_int(onnx_node, "ceil_mode", 0)
+        self._get_attr_int(onnx_node, "ceil_mode", 0)
 
         # Get input and output tensors
         input_tensor = onnx_node.input[0]
@@ -1273,7 +1323,9 @@ class GraphConverter:
             },
         }
         transposed_input = f"{transpose_in_name}:0"
-        self._register_tensor_dtype(transposed_input, self._get_tensor_dtype(input_tensor))
+        self._register_tensor_dtype(
+            transposed_input, self._get_tensor_dtype(input_tensor)
+        )
         pre_nodes.append(transpose_in_node)
 
         # Create const for input transpose permutation [0, 2, 3, 1]
@@ -1320,7 +1372,9 @@ class GraphConverter:
                     },
                 }
                 padded_input = f"{pad_node_name}:0"
-                self._register_tensor_dtype(padded_input, self._get_tensor_dtype(input_tensor))
+                self._register_tensor_dtype(
+                    padded_input, self._get_tensor_dtype(input_tensor)
+                )
                 pre_nodes.append(pad_node)
                 transposed_input = padded_input
                 padding = "VALID"
@@ -1340,12 +1394,16 @@ class GraphConverter:
                 "T": {"type": self._get_tensor_dtype(input_tensor)},
                 "ksize": {"list": {"i": tf_ksize}},
                 "strides": {"list": {"i": tf_strides}},
-                "padding": {"s": base64.b64encode(padding.encode('utf-8')).decode('ascii')},
-                "data_format": {"s": base64.b64encode(b"NHWC").decode('ascii')},
+                "padding": {
+                    "s": base64.b64encode(padding.encode("utf-8")).decode("ascii")
+                },
+                "data_format": {"s": base64.b64encode(b"NHWC").decode("ascii")},
             },
         }
         maxpool_output = f"{maxpool_name}:0"
-        self._register_tensor_dtype(maxpool_output, self._get_tensor_dtype(input_tensor))
+        self._register_tensor_dtype(
+            maxpool_output, self._get_tensor_dtype(input_tensor)
+        )
         pre_nodes.append(maxpool_node)
 
         # Transpose output from NHWC back to NCHW
@@ -1392,7 +1450,6 @@ class GraphConverter:
         BatchNormalization: Y = scale * (X - mean) / sqrt(variance + epsilon) + bias
         Decomposes into: Sub, Add (epsilon), Rsqrt, Mul (normalize), Mul (scale), Add (bias)
         """
-        import numpy as np
 
         # Extract attributes
         epsilon = self._get_attr_float(onnx_node, "epsilon", default=1e-5)
@@ -1430,10 +1487,7 @@ class GraphConverter:
             "name": transpose_to_nhwc_name,
             "op": "Transpose",
             "input": [input_X, perm_to_nhwc_name],
-            "attr": {
-                "T": {"type": input_dtype},
-                "Tperm": {"type": "DT_INT32"}
-            }
+            "attr": {"T": {"type": input_dtype}, "Tperm": {"type": "DT_INT32"}},
         }
         pre_nodes.append(transpose_to_nhwc_node)
         self._register_tensor_dtype(f"{transpose_to_nhwc_name}:0", input_dtype)
@@ -1462,7 +1516,7 @@ class GraphConverter:
             "name": var_eps_name,
             "op": "Add",
             "input": [variance_param, eps_const_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(var_eps_node)
         self._register_tensor_dtype(f"{var_eps_name}:0", input_dtype)
@@ -1473,7 +1527,7 @@ class GraphConverter:
             "name": rsqrt_name,
             "op": "Rsqrt",
             "input": [var_eps_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(rsqrt_node)
         self._register_tensor_dtype(f"{rsqrt_name}:0", input_dtype)
@@ -1484,7 +1538,7 @@ class GraphConverter:
             "name": scaled_weight_name,
             "op": "Mul",
             "input": [scale_param, rsqrt_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(scaled_weight_node)
         self._register_tensor_dtype(f"{scaled_weight_name}:0", input_dtype)
@@ -1495,7 +1549,7 @@ class GraphConverter:
             "name": mean_scaled_name,
             "op": "Mul",
             "input": [mean_param, scaled_weight_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(mean_scaled_node)
         self._register_tensor_dtype(f"{mean_scaled_name}:0", input_dtype)
@@ -1506,7 +1560,7 @@ class GraphConverter:
             "name": adjusted_bias_name,
             "op": "Sub",
             "input": [bias_param, mean_scaled_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(adjusted_bias_node)
         self._register_tensor_dtype(f"{adjusted_bias_name}:0", input_dtype)
@@ -1517,7 +1571,7 @@ class GraphConverter:
             "name": x_scaled_name,
             "op": "Mul",
             "input": [input_X_nhwc, scaled_weight_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(x_scaled_node)
         self._register_tensor_dtype(f"{x_scaled_name}:0", input_dtype)
@@ -1528,7 +1582,7 @@ class GraphConverter:
             "name": result_nhwc_name,
             "op": "Add",
             "input": [x_scaled_name, adjusted_bias_name],
-            "attr": {"T": {"type": input_dtype}}
+            "attr": {"T": {"type": input_dtype}},
         }
         pre_nodes.append(result_nhwc_node)
         self._register_tensor_dtype(f"{result_nhwc_name}:0", input_dtype)
@@ -1545,10 +1599,7 @@ class GraphConverter:
             "name": base_name,
             "op": "Transpose",
             "input": [result_nhwc_name, perm_to_nchw_name],
-            "attr": {
-                "T": {"type": input_dtype},
-                "Tperm": {"type": "DT_INT32"}
-            }
+            "attr": {"T": {"type": input_dtype}, "Tperm": {"type": "DT_INT32"}},
         }
         tfjs_node = result_node
 

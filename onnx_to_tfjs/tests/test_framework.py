@@ -1,14 +1,14 @@
 """Test framework for comparing ONNX and TFJS model outputs."""
 
-import os
 import json
+import os
 import subprocess
 import tempfile
+from pathlib import Path
+from typing import Dict
+
 import numpy as np
 import onnx
-from pathlib import Path
-from typing import Dict, List, Any
-
 from onnx.reference import ReferenceEvaluator
 
 
@@ -24,9 +24,7 @@ class ModelTester:
         """Check if Node.js is available."""
         try:
             result = subprocess.run(
-                ["node", "--version"],
-                capture_output=True,
-                timeout=5
+                ["node", "--version"], capture_output=True, timeout=5
             )
             return result.returncode == 0
         except Exception:
@@ -41,16 +39,14 @@ class ModelTester:
             result = subprocess.run(
                 ["node", "-e", "require('@tensorflow/tfjs-node')"],
                 capture_output=True,
-                timeout=5
+                timeout=5,
             )
             return result.returncode == 0
         except Exception:
             return False
 
     def run_onnx_model(
-        self,
-        model_path: str,
-        inputs: Dict[str, np.ndarray]
+        self, model_path: str, inputs: Dict[str, np.ndarray]
     ) -> Dict[str, np.ndarray]:
         """
         Run an ONNX model with given inputs.
@@ -65,9 +61,7 @@ class ModelTester:
         return self._run_onnx_with_reference(model_path, inputs)
 
     def _run_onnx_with_reference(
-        self,
-        model_path: str,
-        inputs: Dict[str, np.ndarray]
+        self, model_path: str, inputs: Dict[str, np.ndarray]
     ) -> Dict[str, np.ndarray]:
         """Run ONNX model using reference implementation."""
         model = onnx.load(model_path)
@@ -81,10 +75,7 @@ class ModelTester:
 
         # Create output dictionary
         if isinstance(onnx_outputs, (list, tuple)):
-            outputs = {
-                name: output
-                for name, output in zip(output_names, onnx_outputs)
-            }
+            outputs = {name: output for name, output in zip(output_names, onnx_outputs)}
         else:
             outputs = onnx_outputs
 
@@ -96,9 +87,7 @@ class ModelTester:
         return outputs
 
     def run_tfjs_model(
-        self,
-        model_dir: str,
-        inputs: Dict[str, np.ndarray]
+        self, model_dir: str, inputs: Dict[str, np.ndarray]
     ) -> Dict[str, np.ndarray]:
         """
         Run a TFJS model via Node.js with given inputs.
@@ -116,17 +105,13 @@ class ModelTester:
             )
 
         # Create temporary file for inputs
-        with tempfile.NamedTemporaryFile(
-            mode='w',
-            suffix='.json',
-            delete=False
-        ) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             # Convert numpy arrays to lists for JSON serialization
             inputs_serializable = {
                 name: {
                     "data": arr.flatten().tolist(),
                     "shape": list(arr.shape),
-                    "dtype": str(arr.dtype)
+                    "dtype": str(arr.dtype),
                 }
                 for name, arr in inputs.items()
             }
@@ -138,11 +123,7 @@ class ModelTester:
             script = self._create_tfjs_runner_script(model_dir, inputs_file)
 
             # Write script to temp file
-            with tempfile.NamedTemporaryFile(
-                mode='w',
-                suffix='.js',
-                delete=False
-            ) as f:
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".js", delete=False) as f:
                 f.write(script)
                 script_file = f.name
 
@@ -161,7 +142,7 @@ class ModelTester:
                 text=True,
                 timeout=30,
                 cwd=str(project_root),
-                env=env
+                env=env,
             )
 
             if result.returncode != 0:
@@ -215,7 +196,9 @@ const tf = require('@tensorflow/tfjs-node');
     console.error(err);
     process.exit(1);
 });
-""".replace("__MODEL_DIR__", model_dir)
+""".replace(
+            "__MODEL_DIR__", model_dir
+        )
 
         project_root = Path(__file__).parent.parent.parent
         env = os.environ.copy()
@@ -231,17 +214,11 @@ const tf = require('@tensorflow/tfjs-node');
         )
 
         if result.returncode != 0:
-            raise RuntimeError(
-                f"Failed to load TFJS model: {result.stderr.strip()}"
-            )
+            raise RuntimeError(f"Failed to load TFJS model: {result.stderr.strip()}")
 
         return json.loads(result.stdout.strip())
 
-    def _create_tfjs_runner_script(
-        self,
-        model_dir: str,
-        inputs_file: str
-    ) -> str:
+    def _create_tfjs_runner_script(self, model_dir: str, inputs_file: str) -> str:
         """Create a Node.js script to run TFJS model."""
         return """
 const util = require('util');
@@ -331,14 +308,18 @@ async function runModel() {
 }
 
 runModel();
-""".replace("__MODEL_DIR__", model_dir).replace("__INPUTS_FILE__", inputs_file)
+""".replace(
+            "__MODEL_DIR__", model_dir
+        ).replace(
+            "__INPUTS_FILE__", inputs_file
+        )
 
     def compare_outputs(
         self,
         onnx_outputs: Dict[str, np.ndarray],
         tfjs_outputs: Dict[str, np.ndarray],
         rtol: float = 1e-5,
-        atol: float = 1e-6
+        atol: float = 1e-6,
     ) -> bool:
         """
         Compare ONNX and TFJS outputs for numerical accuracy.
@@ -381,32 +362,19 @@ runModel();
         all_match = True
         for name in onnx_names:
             matches = self._compare_arrays(
-                onnx_outputs[name],
-                tfjs_outputs[name],
-                rtol,
-                atol,
-                name
+                onnx_outputs[name], tfjs_outputs[name], rtol, atol, name
             )
             all_match = all_match and matches
 
         return all_match
 
     def _compare_arrays(
-        self,
-        arr1: np.ndarray,
-        arr2: np.ndarray,
-        rtol: float,
-        atol: float,
-        name: str
+        self, arr1: np.ndarray, arr2: np.ndarray, rtol: float, atol: float, name: str
     ) -> bool:
         """Compare two numpy arrays."""
         try:
             np.testing.assert_allclose(
-                arr1,
-                arr2,
-                rtol=rtol,
-                atol=atol,
-                err_msg=f"Output '{name}' mismatch"
+                arr1, arr2, rtol=rtol, atol=atol, err_msg=f"Output '{name}' mismatch"
             )
             if self.verbose:
                 max_diff = np.max(np.abs(arr1 - arr2))

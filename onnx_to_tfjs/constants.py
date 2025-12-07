@@ -6,13 +6,13 @@ from onnx import TensorProto
 ONNX_TO_TFJS_DTYPE = {
     TensorProto.FLOAT: "float32",
     TensorProto.FLOAT16: "float32",  # Convert to float32
-    TensorProto.DOUBLE: "float32",   # Convert to float32
+    TensorProto.DOUBLE: "float32",  # Convert to float32
     TensorProto.INT32: "int32",
-    TensorProto.INT64: "int32",      # Downcast to int32
+    TensorProto.INT64: "int32",  # Downcast to int32
     TensorProto.UINT8: "uint8",
-    TensorProto.INT8: "int32",       # Upcast to int32
-    TensorProto.UINT16: "int32",     # Upcast to int32
-    TensorProto.INT16: "int32",      # Upcast to int32
+    TensorProto.INT8: "int32",  # Upcast to int32
+    TensorProto.UINT16: "int32",  # Upcast to int32
+    TensorProto.INT16: "int32",  # Upcast to int32
     TensorProto.BOOL: "bool",
 }
 
