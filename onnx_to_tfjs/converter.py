@@ -44,7 +44,32 @@ class ONNXToTFJSConverter:
 
         # Extract weights
         weights = self.weight_converter.extract_weights(graph)
-        weights.extend(generated_weights)
+
+        # Convert generated weights (from Constant nodes) to the same format
+        for gen_weight in generated_weights:
+            if "tensor" in gen_weight:
+                # This is from a Constant node - convert the tensor to proper format
+                converted = self.weight_converter._extract_weight(gen_weight["tensor"])
+                converted["name"] = gen_weight["name"]
+                weights.append(converted)
+            else:
+                # Already in the right format
+                weights.append(gen_weight)
+
+        # Align weight names with sanitized node names so TFJS loader can match
+        # Const nodes to manifest entries.
+        sanitized_weights = []
+        for weight in weights:
+            w = dict(weight)
+            if weight["name"] in self.graph_converter.name_map:
+                w["name"] = self.graph_converter.name_map[weight["name"]]
+            elif weight["name"] in self.graph_converter.used_names:
+                # Already sanitized node name
+                w["name"] = weight["name"]
+            else:
+                w["name"] = self.graph_converter.get_sanitized_name(weight["name"])
+            sanitized_weights.append(w)
+        weights = sanitized_weights
 
         # Write weight shards
         print(f"Writing weight shards to {output_dir}")

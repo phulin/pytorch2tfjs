@@ -22,7 +22,8 @@ ONNX_TO_TF_DTYPE = {
     TensorProto.FLOAT16: "DT_FLOAT",
     TensorProto.DOUBLE: "DT_FLOAT",
     TensorProto.INT32: "DT_INT32",
-    TensorProto.INT64: "DT_INT64",
+    # TFJS integer tensors are limited to int32; downcast int64.
+    TensorProto.INT64: "DT_INT32",
     TensorProto.UINT8: "DT_UINT8",
     TensorProto.INT8: "DT_INT8",
     TensorProto.UINT16: "DT_UINT16",
@@ -55,6 +56,7 @@ SIMPLE_OP_MAP = {
     "ConstantOfShape": "Fill",
     "Transpose": "Transpose",
     "SquaredDifference": "SquaredDifference",
+    "Identity": "Identity",  # Pass-through operator
     # Note: Conv requires special handling for weight format and padding
     "Conv": "Conv2D",
     # Note: MaxPool requires NCHW->NHWC conversion

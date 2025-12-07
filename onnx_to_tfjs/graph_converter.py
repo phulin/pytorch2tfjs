@@ -12,6 +12,8 @@ class GraphConverter:
     def __init__(self):
         self.op_map = SIMPLE_OP_MAP
         self.dtype_registry = {}  # Maps tensor names to TF dtype strings
+        self.name_map = {}  # Original -> sanitized node names
+        self.used_names = set()
 
     def convert_graph(self, onnx_graph):
         """
@@ -31,6 +33,8 @@ class GraphConverter:
 
         # Initialize dtype registry
         self.dtype_registry = {}
+        self.name_map = {}
+        self.used_names = set()
 
         # Store initializers for access in node conversion methods
         self.initializers = {init.name: init for init in onnx_graph.initializer}
@@ -53,19 +57,23 @@ class GraphConverter:
         # Create Placeholder nodes for inputs
         for input_tensor in onnx_graph.input:
             if input_tensor.name not in initializer_names:
-                placeholder_node = self._create_placeholder_node(input_tensor)
+                placeholder_name = self._sanitize_name(input_tensor.name)
+                placeholder_node = self._create_placeholder_node(
+                    input_tensor, placeholder_name
+                )
                 tfjs_nodes.append(placeholder_node)
                 tensor_map[input_tensor.name] = {
-                    "node": input_tensor.name,
+                    "node": placeholder_name,
                     "index": 0,
                 }
 
         # Convert initializers (weights) to Const nodes
         for initializer in onnx_graph.initializer:
-            const_node = self._create_const_node(initializer)
+            const_name = self._sanitize_name(initializer.name)
+            const_node = self._create_const_node(initializer, const_name)
             tfjs_nodes.append(const_node)
             tensor_map[initializer.name] = {
-                "node": initializer.name,
+                "node": const_name,
                 "index": 0,
             }
 
@@ -80,10 +88,14 @@ class GraphConverter:
                     tensor_map[pre["name"]] = {"node": pre["name"], "index": 0}
             if extra_weights:
                 generated_weights.extend(extra_weights)
-            tfjs_nodes.append(tfjs_node)
+            if tfjs_node:
+                tfjs_nodes.append(tfjs_node)
             for alias in output_aliases:
+                target_node = alias["node_name"]
+                if target_node in tensor_map:
+                    target_node = tensor_map[target_node]["node"]
                 tensor_map[alias["tensor_name"]] = {
-                    "node": alias["node_name"],
+                    "node": target_node,
                     "index": alias["output_index"],
                 }
 
@@ -110,7 +122,34 @@ class GraphConverter:
             generated_weights,
         )
 
-    def _create_placeholder_node(self, input_tensor):
+    def _sanitize_name(self, name):
+        """
+        Make a TensorFlow-friendly node name (colons are interpreted as output
+        ports by TFJS loader).
+        """
+        if name is None:
+            return None
+        sanitized = name.replace(":", "_")
+        sanitized = sanitized.replace(" ", "_")
+
+        # Deduplicate if needed
+        base = sanitized
+        counter = 1
+        while sanitized in self.used_names and self.name_map.get(name) != sanitized:
+            sanitized = f"{base}_{counter}"
+            counter += 1
+
+        self.used_names.add(sanitized)
+        self.name_map[name] = sanitized
+        return sanitized
+
+    def get_sanitized_name(self, name):
+        """Return the sanitized node name for a tensor/weight."""
+        if name in self.name_map:
+            return self.name_map[name]
+        return self._sanitize_name(name)
+
+    def _create_placeholder_node(self, input_tensor, name=None):
         """
         Create a Placeholder node for a model input.
 
@@ -129,8 +168,9 @@ class GraphConverter:
         shape = [d.dim_value if d.dim_value > 0 else -1 for d in dims]
 
         return {
-            "name": input_tensor.name,
+            "name": name or input_tensor.name,
             "op": "Placeholder",
+            "input": [],  # Placeholder nodes have no inputs
             "attr": {
                 "dtype": {"type": tf_dtype},
                 "shape": {
@@ -141,7 +181,7 @@ class GraphConverter:
             },
         }
 
-    def _create_const_node(self, initializer):
+    def _create_const_node(self, initializer, name=None):
         """
         Create a Const node for a weight tensor.
 
@@ -157,8 +197,9 @@ class GraphConverter:
         )
 
         return {
-            "name": initializer.name,
+            "name": name or initializer.name,
             "op": "Const",
+            "input": [],  # Const nodes have no inputs
             "attr": {
                 "dtype": {"type": tf_dtype},
                 "value": {
@@ -171,6 +212,73 @@ class GraphConverter:
                 },
             },
         }
+
+    def _convert_constant_node(self, onnx_node, index):
+        """
+        Convert ONNX Constant node to TensorFlow Const node.
+
+        Constant nodes contain inline tensor data in their "value" attribute.
+        """
+        from onnx import numpy_helper
+
+        # Get the tensor from the "value" attribute
+        value_attr = None
+        for attr in onnx_node.attribute:
+            if attr.name == "value":
+                value_attr = attr
+                break
+
+        if value_attr is None or not value_attr.HasField("t"):
+            raise ValueError(f"Constant node {onnx_node.name} has no tensor value")
+
+        # Extract the tensor
+        tensor = value_attr.t
+
+        # Use the output name as the node name
+        node_name = onnx_node.output[0] if onnx_node.output else f"const_{index}"
+        sanitized_name = self._sanitize_name(node_name)
+
+        # Create a Const node similar to _create_const_node
+        tf_dtype = ONNX_TO_TF_DTYPE.get(tensor.data_type, "DT_FLOAT")
+
+        tfjs_node = {
+            "name": sanitized_name,
+            "op": "Const",
+            "input": [],  # Const nodes have no inputs
+            "attr": {
+                "dtype": {"type": tf_dtype},
+                "value": {
+                    "tensor": {
+                        "dtype": tf_dtype,
+                        "tensorShape": {
+                            "dim": [{"size": str(d)} for d in tensor.dims]
+                        },
+                    }
+                },
+            },
+        }
+
+        # Register output dtype
+        self._register_tensor_dtype(onnx_node.output[0], tf_dtype)
+
+        # Create output aliases
+        output_aliases = [
+            {
+                "tensor_name": output_name,
+                "node_name": sanitized_name,
+                "output_index": i,
+            }
+            for i, output_name in enumerate(onnx_node.output)
+        ]
+
+        # Return the node, aliases, no pre-nodes, and the weight data
+        # We need to extract the weight data for persistence
+        weight = {
+            "name": sanitized_name,
+            "tensor": tensor,
+        }
+
+        return tfjs_node, output_aliases, [], [weight]
 
     def _convert_node(self, onnx_node, index):
         """
@@ -187,6 +295,24 @@ class GraphConverter:
             - List of additional nodes to insert before this node
             - List of generated const weights to be persisted
         """
+        # Handle Constant nodes (inline constant tensors)
+        if onnx_node.op_type == "Constant":
+            return self._convert_constant_node(onnx_node, index)
+
+        # Skip Identity nodes - they're pass-through operations
+        # We handle tensor aliasing through the tensor_map
+        if onnx_node.op_type == "Identity":
+            # Create alias mappings without creating a node
+            output_aliases = [
+                {
+                    "tensor_name": output_name,
+                    "node_name": onnx_node.input[0],  # Point to the input directly
+                    "output_index": 0,
+                }
+                for output_name in onnx_node.output
+            ]
+            return None, output_aliases, [], []
+
         # Handle complex operators that need decomposition
         if onnx_node.op_type == "Gemm":
             return self._convert_gemm_node(onnx_node, index)
@@ -215,6 +341,7 @@ class GraphConverter:
             or (onnx_node.output[0] if onnx_node.output else None)
             or f"{onnx_node.op_type}_{index}"
         )
+        base_name = self._sanitize_name(base_name)
 
         # Create base node
         tfjs_node = {
@@ -232,7 +359,7 @@ class GraphConverter:
             tfjs_node["attr"]["keep_dims"] = {"b": bool(keepdims)}
             tfjs_node["attr"]["T"] = {"type": "DT_FLOAT"}
             if axes is not None:
-                const_name = f"{base_name}_axes"
+                const_name = self._sanitize_name(f"{base_name}_axes")
                 axis_const, axis_weight = self._create_const_value_node(
                     const_name, "DT_INT32", axes, [len(axes)]
                 )
@@ -242,7 +369,7 @@ class GraphConverter:
 
         if onnx_node.op_type == "Gather":
             axis = self._get_attr_int(onnx_node, "axis", default=0)
-            const_name = f"{base_name}_axis"
+            const_name = self._sanitize_name(f"{base_name}_axis")
             axis_const, axis_weight = self._create_const_value_node(
                 const_name, "DT_INT32", [axis], []
             )
@@ -255,18 +382,25 @@ class GraphConverter:
             value_tensor = self._get_attr_tensor(onnx_node, "value")
             if value_tensor is None:
                 # Default is 0.0 for float
-                fill_value = [0.0]
+                fill_value = [0]
                 tf_dtype = "DT_FLOAT"
             else:
                 # Extract scalar value from tensor
                 import numpy as np
                 from onnx import numpy_helper
                 value_array = numpy_helper.to_array(value_tensor)
-                fill_value = [float(value_array.flat[0])]
                 tf_dtype = ONNX_TO_TF_DTYPE.get(value_tensor.data_type, "DT_FLOAT")
+                if tf_dtype == "DT_INT64":
+                    # TFJS uses int32 for integer tensors
+                    tf_dtype = "DT_INT32"
+                    fill_value = [int(value_array.flat[0])]
+                elif tf_dtype.startswith("DT_INT"):
+                    fill_value = [int(value_array.flat[0])]
+                else:
+                    fill_value = [float(value_array.flat[0])]
 
             # Create const node for the fill value
-            const_name = f"{base_name}_value"
+            const_name = self._sanitize_name(f"{base_name}_value")
             value_const, value_weight = self._create_const_value_node(
                 const_name, tf_dtype, fill_value, []
             )
@@ -274,6 +408,7 @@ class GraphConverter:
             extra_weights.append(value_weight)
             # Fill takes (dims, value) as inputs
             tfjs_node["input"] = list(onnx_node.input) + [const_name]
+            tfjs_node["attr"]["T"] = {"type": tf_dtype}
 
         if onnx_node.op_type == "Cast":
             to_dtype = self._get_attr_int(onnx_node, "to")
@@ -478,6 +613,7 @@ class GraphConverter:
 
     def _create_const_value_node(self, name, tf_dtype, values, shape):
         """Create a Const node and its corresponding weight entry."""
+        name = self._sanitize_name(name)
         tensor_shape = {"dim": [{"size": str(d)} for d in shape]}
         tensor = {
             "dtype": tf_dtype,
@@ -485,7 +621,13 @@ class GraphConverter:
         }
         import numpy as np
 
-        np_dtype = np.float32 if tf_dtype == "DT_FLOAT" else np.int32
+        if tf_dtype == "DT_FLOAT":
+            np_dtype = np.float32
+        elif tf_dtype == "DT_INT64":
+            np_dtype = np.int64
+        else:
+            np_dtype = np.int32
+
         array = np.array(values, dtype=np_dtype)
         if shape:
             array = array.reshape(shape)
@@ -527,7 +669,8 @@ class GraphConverter:
             name = output_tensor.name
 
             existing = tensor_map.get(name)
-            if existing and existing["node"] == name:
+            expected_node = self.get_sanitized_name(name)
+            if existing and existing["node"] == expected_node:
                 # Already produced by a node with the correct name
                 continue
 
@@ -536,14 +679,15 @@ class GraphConverter:
                 output_tensor.type.tensor_type.elem_type, "DT_FLOAT"
             )
 
+            identity_name = self._sanitize_name(name)
             identity_node = {
-                "name": name,
+                "name": identity_name,
                 "op": "Identity",
                 "input": [resolved_input],
                 "attr": {"T": {"type": tf_dtype}},
             }
             tfjs_nodes.append(identity_node)
-            tensor_map[name] = {"node": name, "index": 0}
+            tensor_map[name] = {"node": identity_name, "index": 0}
 
         return tfjs_nodes, tensor_map
 
@@ -585,6 +729,7 @@ class GraphConverter:
             or (onnx_node.output[0] if onnx_node.output else None)
             or f"Gemm_{index}"
         )
+        base_name = self._sanitize_name(base_name)
 
         pre_nodes = []
         extra_weights = []
@@ -599,8 +744,8 @@ class GraphConverter:
 
         # Step 1: Transpose A if needed
         if transA:
-            transpose_a_name = f"{base_name}_transpose_a"
-            perm_name = f"{transpose_a_name}_perm"
+            transpose_a_name = self._sanitize_name(f"{base_name}_transpose_a")
+            perm_name = self._sanitize_name(f"{transpose_a_name}_perm")
             perm_const, perm_weight = self._create_const_value_node(
                 perm_name, "DT_INT32", [1, 0], [2]
             )
@@ -621,8 +766,8 @@ class GraphConverter:
 
         # Step 2: Transpose B if needed
         if transB:
-            transpose_b_name = f"{base_name}_transpose_b"
-            perm_name = f"{transpose_b_name}_perm"
+            transpose_b_name = self._sanitize_name(f"{base_name}_transpose_b")
+            perm_name = self._sanitize_name(f"{transpose_b_name}_perm")
             perm_const, perm_weight = self._create_const_value_node(
                 perm_name, "DT_INT32", [1, 0], [2]
             )
@@ -642,7 +787,7 @@ class GraphConverter:
             input_B = transpose_b_name
 
         # Step 3: MatMul
-        matmul_name = f"{base_name}_matmul"
+        matmul_name = self._sanitize_name(f"{base_name}_matmul")
         matmul_node = {
             "name": matmul_name,
             "op": "MatMul",
@@ -658,8 +803,8 @@ class GraphConverter:
 
         # Step 4: Multiply by alpha if != 1.0
         if abs(alpha - 1.0) > 1e-6:
-            alpha_mul_name = f"{base_name}_alpha_mul"
-            alpha_const_name = f"{alpha_mul_name}_const"
+            alpha_mul_name = self._sanitize_name(f"{base_name}_alpha_mul")
+            alpha_const_name = self._sanitize_name(f"{alpha_mul_name}_const")
             alpha_const, alpha_weight = self._create_const_value_node(
                 alpha_const_name, input_dtype, [alpha], []
             )
@@ -679,8 +824,8 @@ class GraphConverter:
         if input_C:
             if abs(beta - 1.0) > 1e-6:
                 # Multiply C by beta first
-                beta_mul_name = f"{base_name}_beta_mul"
-                beta_const_name = f"{beta_mul_name}_const"
+                beta_mul_name = self._sanitize_name(f"{base_name}_beta_mul")
+                beta_const_name = self._sanitize_name(f"{beta_mul_name}_const")
                 beta_const, beta_weight = self._create_const_value_node(
                     beta_const_name, input_dtype, [beta], []
                 )
@@ -743,6 +888,7 @@ class GraphConverter:
             or (onnx_node.output[0] if onnx_node.output else None)
             or f"LayerNorm_{index}"
         )
+        base_name = self._sanitize_name(base_name)
 
         pre_nodes = []
         extra_weights = []
@@ -756,8 +902,8 @@ class GraphConverter:
         input_dtype = self._get_tensor_dtype(input_X)
 
         # Step 1: Compute mean(X) along axis
-        mean_name = f"{base_name}_mean"
-        axes_name = f"{mean_name}_axes"
+        mean_name = self._sanitize_name(f"{base_name}_mean")
+        axes_name = self._sanitize_name(f"{mean_name}_axes")
         axes_const, axes_weight = self._create_const_value_node(
             axes_name, "DT_INT32", [axis], [1]
         )
@@ -776,7 +922,7 @@ class GraphConverter:
         pre_nodes.append(mean_node)
 
         # Step 2: Compute (X - mean)
-        sub_name = f"{base_name}_sub"
+        sub_name = self._sanitize_name(f"{base_name}_sub")
         sub_node = {
             "name": sub_name,
             "op": "Sub",
@@ -786,7 +932,7 @@ class GraphConverter:
         pre_nodes.append(sub_node)
 
         # Step 3: Compute (X - mean)^2 using SquaredDifference
-        squared_name = f"{base_name}_squared"
+        squared_name = self._sanitize_name(f"{base_name}_squared")
         squared_node = {
             "name": squared_name,
             "op": "SquaredDifference",
@@ -796,8 +942,8 @@ class GraphConverter:
         pre_nodes.append(squared_node)
 
         # Step 4: Compute variance = mean((X - mean)^2)
-        var_name = f"{base_name}_variance"
-        var_axes_name = f"{var_name}_axes"
+        var_name = self._sanitize_name(f"{base_name}_variance")
+        var_axes_name = self._sanitize_name(f"{var_name}_axes")
         var_axes_const, var_axes_weight = self._create_const_value_node(
             var_axes_name, "DT_INT32", [axis], [1]
         )
@@ -816,8 +962,8 @@ class GraphConverter:
         pre_nodes.append(var_node)
 
         # Step 5: Add epsilon to variance
-        var_eps_name = f"{base_name}_var_eps"
-        eps_const_name = f"{var_eps_name}_const"
+        var_eps_name = self._sanitize_name(f"{base_name}_var_eps")
+        eps_const_name = self._sanitize_name(f"{var_eps_name}_const")
         eps_const, eps_weight = self._create_const_value_node(
             eps_const_name, input_dtype, [epsilon], []
         )
@@ -833,7 +979,7 @@ class GraphConverter:
         pre_nodes.append(var_eps_node)
 
         # Step 6: Compute 1/sqrt(variance + epsilon)
-        rsqrt_name = f"{base_name}_rsqrt"
+        rsqrt_name = self._sanitize_name(f"{base_name}_rsqrt")
         rsqrt_node = {
             "name": rsqrt_name,
             "op": "Rsqrt",
@@ -843,7 +989,7 @@ class GraphConverter:
         pre_nodes.append(rsqrt_node)
 
         # Step 7: Normalize: (X - mean) * rsqrt(variance + epsilon)
-        norm_name = f"{base_name}_normalized"
+        norm_name = self._sanitize_name(f"{base_name}_normalized")
         norm_node = {
             "name": norm_name,
             "op": "Mul",
@@ -855,7 +1001,7 @@ class GraphConverter:
 
         # Step 8: Scale if scale input exists
         if input_scale:
-            scaled_name = f"{base_name}_scaled"
+            scaled_name = self._sanitize_name(f"{base_name}_scaled")
             scaled_node = {
                 "name": scaled_name,
                 "op": "Mul",
