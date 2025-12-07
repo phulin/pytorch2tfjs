@@ -597,6 +597,117 @@ class ONNXModelBuilder:
         return model
 
     @staticmethod
+    def create_int_constant_of_shape_model(shape=(2, 2), fill_value=4):
+        """
+        ConstantOfShape that fills with an integer value (int64 in ONNX) to
+        exercise int64->int32 downcast in TFJS.
+        """
+        X = helper.make_tensor_value_info(
+            "input_shape",
+            TensorProto.INT64,
+            [len(shape)]
+        )
+
+        Y = helper.make_tensor_value_info(
+            "output",
+            TensorProto.INT64,
+            list(shape)
+        )
+
+        value_tensor = helper.make_tensor(
+            name="fill_value",
+            data_type=TensorProto.INT64,
+            dims=[1],
+            vals=[fill_value],
+        )
+
+        node = helper.make_node(
+            "ConstantOfShape",
+            inputs=["input_shape"],
+            outputs=["output"],
+            name="constant_of_shape_int",
+            value=value_tensor
+        )
+
+        shape_tensor = numpy_helper.from_array(
+            np.array(shape, dtype=np.int64),
+            name="input_shape"
+        )
+
+        graph = helper.make_graph(
+            nodes=[node],
+            name="constant_of_shape_int_model",
+            inputs=[],  # No runtime inputs, shape is baked in
+            outputs=[Y],
+            initializer=[shape_tensor]
+        )
+
+        model = helper.make_model(graph, producer_name="onnx-test-builder")
+        model.ir_version = 7
+        model.opset_import[0].version = 13
+        return model
+
+    @staticmethod
+    def create_colon_name_model():
+        """
+        Model with colons in initializer/output names to verify sanitization.
+        input -> Add(input, weight:0) -> out:0
+        """
+        X = helper.make_tensor_value_info("input", TensorProto.FLOAT, [1, 4])
+        Y = helper.make_tensor_value_info("out:0", TensorProto.FLOAT, [1, 4])
+
+        weight = numpy_helper.from_array(
+            np.ones((1, 4), dtype=np.float32), name="weight:0"
+        )
+
+        add_node = helper.make_node(
+            "Add",
+            inputs=["input", "weight:0"],
+            outputs=["out:0"],
+            name="add:node",
+        )
+
+        graph = helper.make_graph(
+            nodes=[add_node],
+            name="colon_graph",
+            inputs=[X],
+            outputs=[Y],
+            initializer=[weight],
+        )
+
+        model = helper.make_model(graph, producer_name="onnx-test-builder")
+        model.opset_import[0].version = 13
+        return model
+
+    @staticmethod
+    def create_int64_identity_model():
+        """
+        Simple pass-through model with int64 input/output to check signature
+        downcast to DT_INT32 for TFJS.
+        """
+        X = helper.make_tensor_value_info("int_input", TensorProto.INT64, [1, 3])
+        Y = helper.make_tensor_value_info("int_output", TensorProto.INT64, [1, 3])
+
+        node = helper.make_node(
+            "Identity",
+            inputs=["int_input"],
+            outputs=["int_output"],
+            name="id_int64",
+        )
+
+        graph = helper.make_graph(
+            nodes=[node],
+            name="int64_identity",
+            inputs=[X],
+            outputs=[Y],
+            initializer=[],
+        )
+
+        model = helper.make_model(graph, producer_name="onnx-test-builder")
+        model.opset_import[0].version = 13
+        return model
+
+    @staticmethod
     def create_gemm_model(m=2, k=3, n=4, alpha=1.0, beta=1.0, transA=0, transB=0, has_bias=True):
         """
         Create an ONNX model performing Gemm (General Matrix Multiplication).

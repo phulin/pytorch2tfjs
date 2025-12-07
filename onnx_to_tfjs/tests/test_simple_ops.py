@@ -1,6 +1,7 @@
 """Test suite for simple operations."""
 
 import os
+import json
 import pytest
 import tempfile
 import numpy as np
@@ -341,6 +342,70 @@ class TestSimpleOperations:
 
         match = tester.compare_outputs(onnx_outputs, tfjs_outputs, rtol=1e-5, atol=1e-6)
         assert match, "ConstantOfShape outputs do not match"
+
+    def test_constant_of_shape_int_fill(self, tester, converter, temp_dir):
+        """ConstantOfShape with int64 fill should downcast to int32 and preserve values."""
+        model = ONNXModelBuilder.create_int_constant_of_shape_model(
+            shape=(2, 2), fill_value=7
+        )
+
+        onnx_path = os.path.join(temp_dir, "const_int.onnx")
+        onnx.save(model, onnx_path)
+
+        tfjs_dir = os.path.join(temp_dir, "tfjs_model")
+        converter.convert(onnx_path, tfjs_dir)
+
+        onnx_outputs = tester.run_onnx_model(onnx_path, {})
+        tfjs_outputs = tester.run_tfjs_model(tfjs_dir, {})
+
+        match = tester.compare_outputs(onnx_outputs, tfjs_outputs, rtol=0, atol=0)
+        assert match, "Integer ConstantOfShape outputs do not match"
+
+        # Validate manifest dtype is int32 (TFJS-friendly)
+        with open(os.path.join(tfjs_dir, "model.json")) as f:
+            j = json.load(f)
+        dtype_list = [w["dtype"] for g in j["weightsManifest"] for w in g["weights"]]
+        assert "int64" not in dtype_list, "Manifest still contains int64 weights"
+
+    def test_colon_name_sanitization_and_weights(self, converter, temp_dir):
+        """Names containing ':' should be sanitized across graph, manifest, and signature."""
+        model = ONNXModelBuilder.create_colon_name_model()
+        onnx_path = os.path.join(temp_dir, "colon.onnx")
+        onnx.save(model, onnx_path)
+
+        tfjs_dir = os.path.join(temp_dir, "tfjs_model")
+        converter.convert(onnx_path, tfjs_dir)
+
+        with open(os.path.join(tfjs_dir, "model.json")) as f:
+            j = json.load(f)
+
+        node_names = [n["name"] for n in j["modelTopology"]["node"]]
+        assert all(":" not in n for n in node_names), "Node names still contain ':'"
+
+        weight_names = [w["name"] for g in j["weightsManifest"] for w in g["weights"]]
+        assert all(":" not in n for n in weight_names), "Weight names still contain ':'"
+        assert any(n == "weight_0" for n in weight_names), "Sanitized weight name missing"
+
+        # Signature should map the original ONNX names to sanitized tensor ids
+        sig = j["signature"]
+        assert "input" in sig["inputs"]
+        assert "out:0" in sig["outputs"]
+        assert ":" not in sig["outputs"]["out:0"]["name"].split(":")[0], "Signature output tensor name not sanitized"
+
+    def test_int64_signature_downcast(self, converter, temp_dir):
+        """Int64 inputs/outputs should be exposed as DT_INT32 for TFJS compatibility."""
+        model = ONNXModelBuilder.create_int64_identity_model()
+        onnx_path = os.path.join(temp_dir, "int64_id.onnx")
+        onnx.save(model, onnx_path)
+
+        tfjs_dir = os.path.join(temp_dir, "tfjs_model")
+        converter.convert(onnx_path, tfjs_dir)
+
+        with open(os.path.join(tfjs_dir, "model.json")) as f:
+            j = json.load(f)
+        sig = j["signature"]
+        assert sig["inputs"]["int_input"]["dtype"] == "DT_INT32"
+        assert sig["outputs"]["int_output"]["dtype"] == "DT_INT32"
 
     def test_gemm_operation(self, tester, converter, temp_dir):
         """Test Gemm operation (basic case: Y = AB + C)."""

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "onnx_to_tfjs"
+version = "0.1.0"
+description = "Direct ONNX to TensorFlow.js converter"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = [
+  "numpy>=1.21.0",
+  "onnx>=1.12.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=7.0.0",
+]
+
+[tool.setuptools]
+packages = ["onnx_to_tfjs"]

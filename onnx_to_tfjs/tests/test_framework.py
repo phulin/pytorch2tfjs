@@ -9,17 +9,7 @@ import onnx
 from pathlib import Path
 from typing import Dict, List, Any
 
-try:
-    import onnxruntime as ort
-    HAS_ONNXRUNTIME = True
-except ImportError:
-    HAS_ONNXRUNTIME = False
-    # Try to use ONNX reference implementation as fallback
-    try:
-        from onnx.reference import ReferenceEvaluator
-        HAS_ONNX_REFERENCE = True
-    except ImportError:
-        HAS_ONNX_REFERENCE = False
+from onnx.reference import ReferenceEvaluator
 
 
 class ModelTester:
@@ -72,42 +62,7 @@ class ModelTester:
         Returns:
             Dictionary of output_name -> numpy array
         """
-        if HAS_ONNXRUNTIME:
-            return self._run_onnx_with_runtime(model_path, inputs)
-        elif HAS_ONNX_REFERENCE:
-            return self._run_onnx_with_reference(model_path, inputs)
-        else:
-            raise RuntimeError(
-                "Neither onnxruntime nor onnx.reference available. "
-                "Install onnxruntime or use ONNX with reference implementation."
-            )
-
-    def _run_onnx_with_runtime(
-        self,
-        model_path: str,
-        inputs: Dict[str, np.ndarray]
-    ) -> Dict[str, np.ndarray]:
-        """Run ONNX model using onnxruntime."""
-        session = ort.InferenceSession(model_path)
-
-        # Run inference
-        onnx_outputs = session.run(None, inputs)
-
-        # Get output names
-        output_names = [output.name for output in session.get_outputs()]
-
-        # Create output dictionary
-        outputs = {
-            name: output
-            for name, output in zip(output_names, onnx_outputs)
-        }
-
-        if self.verbose:
-            print(f"ONNX outputs (onnxruntime): {list(outputs.keys())}")
-            for name, arr in outputs.items():
-                print(f"  {name}: shape={arr.shape}, dtype={arr.dtype}")
-
-        return outputs
+        return self._run_onnx_with_reference(model_path, inputs)
 
     def _run_onnx_with_reference(
         self,
